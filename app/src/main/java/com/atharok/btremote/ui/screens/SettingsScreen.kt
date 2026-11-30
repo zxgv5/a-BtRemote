@@ -26,7 +26,9 @@ import androidx.compose.material3.MultiChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +45,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.atharok.btremote.R
 import com.atharok.btremote.common.extensions.getAppVersion
-import com.atharok.btremote.common.extensions.round
 import com.atharok.btremote.common.utils.AppIcons
 import com.atharok.btremote.common.utils.SOURCE_CODE_LINK
 import com.atharok.btremote.common.utils.WEB_SITE_LINK
@@ -291,8 +292,10 @@ fun SettingsScreen(
 
             SettingsSlider(
                 value = remoteSettings.mouseSpeed,
-                onValueChange = { settingsViewModel.saveMouseSpeed(it.round(2)) },
-                info = stringResource(id = R.string.mouse_pointer_speed) + " (x${remoteSettings.mouseSpeed})",
+                onValueChangeFinished = {
+                    settingsViewModel.saveMouseSpeed(it)
+                },
+                title = stringResource(id = R.string.mouse_pointer_speed),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
@@ -303,8 +306,10 @@ fun SettingsScreen(
 
             SettingsSlider(
                 value = remoteSettings.mouseScrollSpeed,
-                onValueChange = { settingsViewModel.saveMouseScrollSpeed(it.round(2)) },
-                info = stringResource(id = R.string.mouse_scroll_speed) + " (x${remoteSettings.mouseScrollSpeed})",
+                onValueChangeFinished = {
+                    settingsViewModel.saveMouseScrollSpeed(it)
+                },
+                title = stringResource(id = R.string.mouse_scroll_speed),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
@@ -720,22 +725,42 @@ private fun SettingsSwitch(
 @Composable
 private fun SettingsSlider(
     value: Float,
-    onValueChange: (Float) -> Unit,
-    info: String,
+    onValueChangeFinished: (Float) -> Unit,
+    title: String,
     modifier: Modifier = Modifier
 ) {
+    val titleState = remember { mutableStateOf("$title (x$value)") }
+
+    val sliderState = rememberSliderState(
+        value = value,
+        steps = 18,
+        trackRange = 0.25f..5f
+    )
+
+    LaunchedEffect(value) {
+        if (sliderState.value != value) {
+            titleState.value = "$title (x$value)"
+            sliderState.value = value
+        }
+    }
+
     Column(
         modifier = modifier
     ) {
         TextNormal(
-            text = info,
+            text = titleState.value,
             modifier = Modifier.fillMaxWidth().padding(bottom = dimensionResource(R.dimen.padding_small))
         )
+
         Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = 0.25f..5f,
-            steps = 18
+            state = sliderState,
+            onValueChange = {
+                titleState.value = "$title (x$it)"
+                sliderState.value = it
+            },
+            onValueChangeFinished = {
+                onValueChangeFinished(sliderState.value)
+            }
         )
     }
 }
